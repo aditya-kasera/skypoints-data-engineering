@@ -310,12 +310,23 @@ def format_summary(summary: DemoSummary) -> str:
     return "\n".join(lines)
 
 
+def _parse_iso_date(value: str) -> date:
+    """Parse the CLI's exact YYYY-MM-DD date format across Python versions."""
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("date must use YYYY-MM-DD format") from exc
+    if parsed.isoformat() != value:
+        raise argparse.ArgumentTypeError("date must use YYYY-MM-DD format")
+    return parsed
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point; errors are concise and result in a non-zero status."""
     parser = argparse.ArgumentParser(prog="skypoints-data-engineering")
     subparsers = parser.add_subparsers(dest="command", required=True)
     demo = subparsers.add_parser("run-demo", help="run the complete local assessment demo")
-    demo.add_argument("--as-of-date", required=True, type=date.fromisoformat, metavar="YYYY-MM-DD")
+    demo.add_argument("--as-of-date", required=True, type=_parse_iso_date, metavar="YYYY-MM-DD")
     demo.add_argument("--database", type=Path, default=_DEFAULT_DATABASE)
     demo.add_argument("--data-dir", type=Path, default=_DEFAULT_DATA_DIR)
     demo.add_argument("--redemption-fixture", type=Path, default=_DEFAULT_REDEMPTION_FIXTURE)

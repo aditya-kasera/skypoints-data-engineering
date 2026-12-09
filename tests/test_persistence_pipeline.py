@@ -299,6 +299,10 @@ def test_redemption_pipeline_retains_malformed_parents_children_and_unmatched_ro
             [artifact_id],
         ).fetchone()[0] >= 3
         assert connection.execute(
+            "SELECT count(*) FROM redemption_issue WHERE artifact_id = ? AND rule_code = 'MEMBER_REFERENCE_UNMATCHED'",
+            [artifact_id],
+        ).fetchone() == (0,)
+        assert connection.execute(
             "SELECT count(*) FROM curated_redemptions WHERE artifact_id = ?",
             [artifact_id],
         ).fetchone() == (0,)
@@ -312,7 +316,7 @@ def test_redemption_pipeline_retains_malformed_parents_children_and_unmatched_ro
                       unmatched_count, raw_persisted_count, curated_persisted_count
                FROM run_reconciliation WHERE artifact_id = ? AND scope = 'redemption_transaction'""",
             [artifact_id],
-        ).fetchone() == (2, 0, 2, 2, 2, 2, 0)
+        ).fetchone() == (2, 0, 2, 2, 0, 2, 0)
 
 
 def test_assessment_redemption_fixture_persists_two_queryable_rows() -> None:

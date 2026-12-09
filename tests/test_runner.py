@@ -5,7 +5,7 @@ import re
 
 import duckdb
 
-from skypoints_data_engineering.runner import main, run_demo
+from skypoints_data_engineering.runner import DemoSummary, main, run_demo
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -111,7 +111,7 @@ def test_cli_failure_returns_nonzero_and_records_failed_run(tmp_path, capsys) ->
         ).fetchone() == ("failed",)
 
 
-def test_cli_requires_iso_as_of_date(tmp_path, capsys) -> None:
+def test_cli_rejects_compact_as_of_date(tmp_path, capsys) -> None:
     import pytest
 
     with pytest.raises(SystemExit) as raised:
@@ -120,3 +120,33 @@ def test_cli_requires_iso_as_of_date(tmp_path, capsys) -> None:
         ])
     assert raised.value.code == 2
     assert "YYYY-MM-DD" in capsys.readouterr().err
+
+
+def test_cli_accepts_dashed_as_of_date(tmp_path, monkeypatch, capsys) -> None:
+    expected_date = date(2024, 1, 15)
+    summary = DemoSummary(
+        run_id="test-run",
+        status="succeeded",
+        as_of_date=expected_date,
+        database_path=tmp_path / "unused.duckdb",
+        artifact_lines=(),
+        member_counts=(0, 0, 0),
+        country_counts=(("AUS", 0), ("IND", 0), ("USA", 0)),
+        redemption_parent_counts=(0, 0, 0, 0),
+        redemption_transaction_counts=(0, 0, 0, 0, 0),
+        persistence_counts=(0, 0, 0, 0, 0),
+        reconciliation_ok=True,
+    )
+    received = {}
+
+    def fake_run_demo(**kwargs):
+        received.update(kwargs)
+        return summary
+
+    monkeypatch.setattr("skypoints_data_engineering.runner.run_demo", fake_run_demo)
+
+    result = main(["run-demo", "--as-of-date", "2024-01-15"])
+
+    assert result == 0
+    assert received["as_of_date"] == expected_date
+    assert "As of: 2024-01-15" in capsys.readouterr().out
