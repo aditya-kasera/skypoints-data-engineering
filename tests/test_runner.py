@@ -120,3 +120,19 @@ def test_cli_requires_iso_as_of_date(tmp_path, capsys) -> None:
         ])
     assert raised.value.code == 2
     assert "YYYY-MM-DD" in capsys.readouterr().err
+
+
+def test_cli_accepts_dashed_date_and_passes_it_to_run_demo(monkeypatch, capsys) -> None:
+    received = {}
+
+    def fake_run_demo(**kwargs):
+        received.update(kwargs)
+        raise RuntimeError("stop after checking parsed date")
+
+    monkeypatch.setattr("skypoints_data_engineering.runner.run_demo", fake_run_demo)
+
+    result = main(["run-demo", "--as-of-date", "2024-01-15"])
+
+    assert result == 1
+    assert received["as_of_date"] == date(2024, 1, 15)
+    assert "stop after checking parsed date" in capsys.readouterr().err
