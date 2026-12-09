@@ -156,6 +156,37 @@ def test_invalid_parent_keeps_and_quarantines_each_child_transaction() -> None:
     )
 
 
+def test_invalid_child_does_not_receive_unmatched_member_reference_warning() -> None:
+    payload = _fixture_object()
+    payload["redemptions"] = [
+        {**payload["redemptions"][0], "txn_date": "20240230"}
+    ]
+
+    result = process_redemption_payloads(payload, source_name="synthetic-invalid-child")
+
+    child = result.transaction_outcomes[0]
+    issue_codes = {issue.rule_code for issue in child.issues}
+    assert result.payload_outcomes[0].disposition is RedemptionDisposition.ACCEPTED
+    assert child.disposition is RedemptionDisposition.QUARANTINED
+    assert "TRANSACTION_DATE_INVALID" in issue_codes
+    assert "MEMBER_REFERENCE_UNMATCHED" not in issue_codes
+
+
+def test_valid_child_under_invalid_parent_does_not_receive_unmatched_warning() -> None:
+    payload = _fixture_object()
+    payload["feed_date"] = "20240230"
+    payload["redemptions"] = [payload["redemptions"][0]]
+
+    result = process_redemption_payloads(payload, source_name="synthetic-invalid-parent")
+
+    child = result.transaction_outcomes[0]
+    issue_codes = {issue.rule_code for issue in child.issues}
+    assert result.payload_outcomes[0].disposition is RedemptionDisposition.QUARANTINED
+    assert child.disposition is RedemptionDisposition.QUARANTINED
+    assert "PARENT_PAYLOAD_INVALID" in issue_codes
+    assert "MEMBER_REFERENCE_UNMATCHED" not in issue_codes
+
+
 @pytest.mark.parametrize("miles", ["12000", 12000.0, True, None])
 def test_miles_must_be_a_json_integer(miles: object) -> None:
     payload = _fixture_object()

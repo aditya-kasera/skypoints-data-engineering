@@ -360,7 +360,15 @@ def _process_transaction(
         parent_valid = True
     member_id = parent.parent_member_id
     matched_member_key: str | None = None
-    if isinstance(member_id, str) and member_id.strip():
+    child_has_validation_errors = any(
+        issue.severity is RedemptionIssueSeverity.ERROR for issue in issues
+    )
+    if (
+        parent.disposition is RedemptionDisposition.ACCEPTED
+        and not child_has_validation_errors
+        and isinstance(member_id, str)
+        and member_id.strip()
+    ):
         if member_key_mapping is not None:
             matched_member_key = member_key_mapping.get(member_id)
         if matched_member_key is None:
